@@ -219,13 +219,29 @@ minimalAutoActiveCard.hass = {
 assert.match(
   minimalAutoActiveCard.shadowRoot.innerHTML,
   /minimal-row" style="--state-accent:#03a9f4"/,
-  "Minimal row background and icon must retain the Auto color."
+  "Minimal row background must retain the Auto mode color."
 );
 assert.match(
   minimalAutoActiveCard.shadowRoot.innerHTML,
   /thumb" style="--active-color:#fbc02d"/,
-  "Only the minimal switch thumb must use the Auto-active color."
+  "The minimal switch thumb must use the Auto-active color."
 );
+assert.match(minimalAutoActiveCard.shadowRoot.innerHTML, /class="minimal-state-icon"[^>]*data-actual-state="on"[^>]*--icon-accent:#fbc02d/, "Actual ON must have a filled, active-colored badge.");
+minimalAutoActiveCard._hass.states[minimalAutoActiveCard._config.state_entity].state = "off";
+minimalAutoActiveCard.hass = minimalAutoActiveCard._hass;
+assert.match(minimalAutoActiveCard.shadowRoot.innerHTML, /class="minimal-state-icon"[^>]*data-actual-state="off"[^>]*--icon-accent:#03a9f4/, "Actual OFF must have an outline badge in Auto mode.");
+assert.match(minimalAutoActiveCard.shadowRoot.innerHTML, /thumb" style="--active-color:#03a9f4"/, "The switch must stay in Auto with its normal color.");
+minimalAutoActiveCard._config.icon_on = "mdi:lightbulb";
+minimalAutoActiveCard._config.icon_off = "mdi:lightbulb-outline";
+minimalAutoActiveCard.hass = minimalAutoActiveCard._hass;
+assert.match(minimalAutoActiveCard.shadowRoot.innerHTML, /class="minimal-state-icon" icon="mdi:lightbulb-outline"/);
+minimalAutoActiveCard._hass.states[minimalAutoActiveCard._config.state_entity].state = "on";
+minimalAutoActiveCard.hass = minimalAutoActiveCard._hass;
+assert.match(minimalAutoActiveCard.shadowRoot.innerHTML, /class="minimal-state-icon" icon="mdi:lightbulb"/);
+minimalAutoActiveCard._hass.states[minimalAutoActiveCard._config.state_entity].state = "unavailable";
+minimalAutoActiveCard.hass = minimalAutoActiveCard._hass;
+assert.match(minimalAutoActiveCard.shadowRoot.innerHTML, /class="minimal-state-icon"[^>]*data-actual-state=""/, "Unavailable must not be presented as confirmed OFF.");
+minimalAutoActiveCard._hass.states[minimalAutoActiveCard._config.state_entity].state = "on";
 minimalAutoActiveCard._hass.states["input_boolean.demo_auto"].state = "off";
 assert.equal(
   minimalAutoActiveCard._activeColor(minimalAutoActiveCard._options()[1]),

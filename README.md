@@ -17,6 +17,7 @@ It simulates Home Assistant state changes in the browser and never controls real
 - Direct tap selection and drag interaction
 - Automatic option loading from the entity
 - Custom values, labels, icons, and colors
+- Minimal device icon follows the actual ON/OFF state with filled/outlined badges, automatic icon pairs, and optional `icon_on` / `icon_off` overrides
 - Visual card editor for Lovelace
 - Section dashboard and resize support
 - Keyboard navigation and ARIA attributes
