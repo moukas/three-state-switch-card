@@ -57,16 +57,37 @@ Load the resource with a cache-busting query string:
 
 ## Versioning and Release
 
-Recommended flow:
+The `release.yml` workflow runs on pushed `v*` tags, builds and tests the card,
+and attaches `dist/three-state-switch-card.js` to the GitHub Release.
+
+Tags with a hyphen are published as pre-releases. Plain version tags are
+published as stable releases.
+
+| Tag | Release type |
+| --- | --- |
+| `v0.1.8-alpha.1` | Pre-release |
+| `v0.1.8-beta.1` | Pre-release |
+| `v0.1.8-rc.1` | Pre-release |
+| `v0.1.8` | Stable |
+
+For example, after the intended changes have been merged to `master`, create a beta
+from a clean working tree:
 
 ```bash
-npm version patch
+git checkout master
+git pull --ff-only origin master
+npm version 0.1.8-beta.1 --no-git-tag-version
 npm test
-git add .
-git commit -m "Release v0.1.1"
-git tag v0.1.1
-git push --follow-tags
+git add package.json dist/three-state-switch-card.js
+git commit -m "Prepare v0.1.8-beta.1"
+git push origin master
+git tag -a v0.1.8-beta.1 -m "v0.1.8-beta.1"
+git push origin v0.1.8-beta.1
 ```
 
-The `release.yml` workflow publishes the built `dist/three-state-switch-card.js`
-bundle directly as the GitHub Release asset.
+Check the Release workflow and verify that the published release is marked
+as a pre-release and includes the JavaScript asset. In HACS, choose the
+pre-release explicitly when downloading a different version of the card.
+
+To promote a tested beta to stable, repeat the same process using version
+`0.1.8` and tag `v0.1.8` (without a suffix). Do not move or reuse published tags.
