@@ -24,6 +24,8 @@ const DEFAULTS = Object.freeze({
   show_subtitle: true,
   show_auto_state: true,
   auto_active_color: "#fbc02d",
+  icon_on: "",
+  icon_off: "",
   show_labels: true,
   compact: false,
   interaction: "tap-drag",
@@ -125,8 +127,27 @@ function displayName(hass, config, stateObj) {
   return stateObj?.attributes?.friendly_name ?? config.entity ?? FALLBACK_NAME;
 }
 
-function entityIcon(config, stateObj) {
-  return stateObj?.attributes?.icon ?? config.icon ?? "mdi:toggle-switch-variant";
+// Only use known MDI pairs; arbitrary icon names need not have an outline variant.
+const STATE_ICON_PAIRS = [
+  ["mdi:lightbulb", "mdi:lightbulb-outline", "mdi:lightbulb-on", "mdi:lightbulb-off-outline"],
+  ["mdi:fan", "mdi:fan-off"],
+  ["mdi:pump", "mdi:pump-off"],
+  ["mdi:toggle-switch", "mdi:toggle-switch-off-outline", "mdi:toggle-switch-variant", "mdi:toggle-switch-off"],
+  ["mdi:power-plug", "mdi:power-plug-off-outline", "mdi:power-plug-outline", "mdi:power-plug-off"],
+];
+
+function entityIcon(config, stateObj, actualStateObj, actualEntity) {
+  const preferred = stateObj?.attributes?.icon || config.icon || actualStateObj?.attributes?.icon;
+  const fallback = preferred || "mdi:toggle-switch-variant";
+  const state = normalizeActualState(actualStateObj?.state);
+  // A mode selector alone cannot tell whether the device is actually running.
+  if (state !== "on" && state !== "off") return fallback;
+  const override = state === "on" ? config.icon_on : config.icon_off;
+  if (override) return override;
+  const pair = preferred
+    ? STATE_ICON_PAIRS.find((icons) => icons.includes(preferred))
+    : { light: STATE_ICON_PAIRS[0], fan: STATE_ICON_PAIRS[1] }[domainOf(actualEntity)] || STATE_ICON_PAIRS[3];
+  return pair?.[state === "on" ? 0 : 1] || fallback;
 }
 
 function haptic(type = "selection") {
@@ -482,7 +503,11 @@ class ThreeStateSwitchCard extends HTMLElement {
     const displayCurrent = { ...current, color: this._activeColor(current) };
     const disabled = Boolean(this._config.disabled || unavailable || invalidOptions);
     const name = displayName(this._hass, this._config, stateObj);
-    const icon = entityIcon(this._config, stateObj);
+    const actualEntity = stateEntity(this._config);
+    const actualStateObj = this._hass?.states?.[actualEntity];
+    const actualState = normalizeActualState(actualStateObj?.state);
+    const iconState = actualState === "on" || actualState === "off" ? actualState : "";
+    const icon = entityIcon(this._config, stateObj, actualStateObj, actualEntity);
     const subtitle = unavailable ? "Entity unavailable" :
       invalidOptions ? "Entity must expose exactly three options" :
       this._subtitle(current);
@@ -495,7 +520,7 @@ class ThreeStateSwitchCard extends HTMLElement {
         aria-disabled="${disabled}"
       >
         ${isMinimal
-          ? this._renderMinimal(name, icon, current, displayCurrent, currentIndex, options, disabled)
+          ? this._renderMinimal(name, icon, current, displayCurrent, currentIndex, options, disabled, iconState)
           : this._renderDefault(name, subtitle, displayCurrent, currentIndex, options, disabled)}
 
         ${this._config.show_history && !isMinimal ? this._renderHistory(options) : ""}
@@ -567,8 +592,9 @@ class ThreeStateSwitchCard extends HTMLElement {
     `;
   }
 
-  _renderMinimal(name, icon, accentCurrent, controlCurrent, currentIndex, options, disabled) {
+  _renderMinimal(name, icon, accentCurrent, controlCurrent, currentIndex, options, disabled, iconState = "") {
     const accent = escapeHtml(accentCurrent.color || "var(--primary-color)");
+    const iconAccent = escapeHtml(controlCurrent.color || "var(--primary-color)");
     const dialogOrientation = this._config.dialog_orientation || DEFAULTS.dialog_orientation;
     return `
       <div class="minimal-row" style="--state-accent:${accent}">
@@ -578,7 +604,7 @@ class ThreeStateSwitchCard extends HTMLElement {
           aria-haspopup="dialog"
           aria-label="${escapeHtml(name)}"
         >
-          <ha-icon class="minimal-state-icon" icon="${escapeHtml(icon)}"></ha-icon>
+          <ha-icon class="minimal-state-icon" icon="${escapeHtml(icon)}" data-actual-state="${iconState}" style="--icon-accent:${iconAccent}"></ha-icon>
           <span class="minimal-title">${escapeHtml(name)}</span>
         </button>
         <div class="minimal-inline-control">
@@ -589,7 +615,7 @@ class ThreeStateSwitchCard extends HTMLElement {
         <div class="dialog-backdrop" role="presentation">
           <div class="switch-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(name)}" style="--state-accent:${accent}">
             <div class="dialog-header">
-              <ha-icon class="dialog-entity-icon" icon="${escapeHtml(icon)}"></ha-icon>
+              <ha-icon class="dialog-entity-icon" icon="${escapeHtml(icon)}" style="--icon-accent:${iconAccent}"></ha-icon>
               <div class="dialog-title">${escapeHtml(name)}</div>
               <button class="dialog-history-action" type="button" aria-label="Show entity history" title="Show history">
                 <ha-icon icon="mdi:chart-line"></ha-icon>
@@ -1696,9 +1722,16 @@ class ThreeStateSwitchCard extends HTMLElement {
         place-items: center;
         border-radius: 50%;
         color: rgba(255,255,255,.98);
-        background: var(--state-accent, var(--primary-color));
+        background: var(--icon-accent, var(--state-accent, var(--primary-color)));
         box-shadow: 0 2px 8px rgba(0,0,0,.16);
         --mdc-icon-size: 21px;
+      }
+      .minimal-state-icon[data-actual-state="off"] {
+        box-sizing: border-box;
+        background: transparent;
+        color: var(--icon-accent, var(--state-accent, var(--primary-color)));
+        border: 2px solid currentColor;
+        box-shadow: none;
       }
       .minimal-title {
         min-width: 0;
@@ -1792,7 +1825,7 @@ class ThreeStateSwitchCard extends HTMLElement {
         gap: 10px;
       }
       .dialog-entity-icon {
-        color: var(--state-accent, var(--primary-color));
+        color: var(--icon-accent, var(--state-accent, var(--primary-color)));
         --mdc-icon-size: 24px;
       }
       .dialog-title {
@@ -1949,6 +1982,12 @@ class ThreeStateSwitchCardEditor extends HTMLElement {
         </label>
         <label>Auto active color
           <input data-key="auto_active_color" value="${escapeHtml(c.auto_active_color ?? "#fbc02d")}" placeholder="#fbc02d or var(--warning-color)">
+        </label>
+        <label>Actual ON icon (optional)
+          <input data-key="icon_on" value="${escapeHtml(c.icon_on ?? "")}" placeholder="mdi:lightbulb">
+        </label>
+        <label>Actual OFF icon (optional)
+          <input data-key="icon_off" value="${escapeHtml(c.icon_off ?? "")}" placeholder="mdi:lightbulb-outline">
         </label>
         <label>Style
           <select data-key="variant">

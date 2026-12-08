@@ -28,6 +28,8 @@ uses the first three values from the entity `options` attribute.
 | `show_subtitle` | boolean | `true` | Shows the subtitle |
 | `show_auto_state` | boolean | `true` | In Auto mode, appends the actual on/off state to the default subtitle |
 | `auto_active_color` | string | `#fbc02d` | Active thumb/icon color when Auto mode is actually on |
+| `icon_on` | string | automatic | Optional device icon for confirmed actual ON (minimal style) |
+| `icon_off` | string | automatic | Optional device icon for confirmed actual OFF (minimal style) |
 | `show_labels` | boolean | `true` | Shows text labels |
 | `compact` | boolean | `false` | Uses tighter spacing and dimensions |
 | `interaction` | string | `tap-drag` | `tap` or `tap-drag` |
@@ -147,8 +149,14 @@ dialog_orientation: vertical
 ```
 
 The minimal variant renders as a compact row with the current icon, entity name, and
-a small inline three-state switch. The icon is taken from the entity icon when
-available. Clicking the icon or name opens a modal with the card's animated
+a small inline three-state switch. The device icon uses the confirmed actual state from `state_entity` (or its legacy alias).
+Actual ON uses a filled badge and actual OFF uses an outlined badge. In Auto,
+the badge and switch thumb use `auto_active_color` when actually ON; the row
+keeps the Auto mode accent. Known MDI icon pairs switch automatically, while
+unrecognized custom icons are retained and still get the filled/outlined badge.
+Set `icon_on` and `icon_off` to override the glyphs independently, for example
+`mdi:lightbulb` and `mdi:lightbulb-outline`. The same glyph appears in the expanded
+dialog. Missing, unknown or unavailable actual state does not select an ON/OFF glyph. Clicking the icon or name opens a modal with the card's animated
 switch. The expanded modal uses `dialog_orientation`, which defaults to
 `vertical`; set it to `horizontal` if you want the enlarged minimal switch to open
 sideways. The expanded modal includes the same history icon as the default card.
