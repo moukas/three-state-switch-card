@@ -21,3 +21,4 @@ jobs:
         with:
           files: dist/three-state-switch-card.js
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
